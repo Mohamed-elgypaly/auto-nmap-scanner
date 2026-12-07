@@ -1,0 +1,33 @@
+name: ShellCheck & CLI Smoke Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run ShellCheck
+        run: shellcheck auto-nmap.sh
+
+      - name: Verify CLI argument validation & option-injection guards
+        run: |
+          chmod +x auto-nmap.sh
+          ./auto-nmap.sh --help >/dev/null
+          if ./auto-nmap.sh -t "--script=vuln" -o /tmp/out 2>/dev/null; then
+            echo "Expected leading-dash injection to be rejected" >&2
+            exit 1
+          fi
+          if ./auto-nmap.sh -t "127.0.0.1;id" -o /tmp/out 2>/dev/null; then
+            echo "Expected metacharacter target to be rejected" >&2
+            exit 1
+          fi
+          if ./auto-nmap.sh -t "127.0.0.1" -o /tmp/out -p "80;whoami" 2>/dev/null; then
+            echo "Expected invalid port spec to be rejected" >&2
+            exit 1
+          fi
